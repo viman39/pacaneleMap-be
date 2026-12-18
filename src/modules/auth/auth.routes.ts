@@ -1,19 +1,11 @@
 import { Router } from "express";
-import {
-  forgotPassword,
-  loginUser,
-  registerUser,
-  confirmRegistration,
-  resendConfirmationCode,
-  getCurrentUser,
-} from "./auth.controller.ts";
+import * as controller from "./auth.controller.ts";
 import { requireAuth } from "../../middleware/require-auth.middleware.ts";
-
+import { requireAuthOrigin } from "../../middleware/auth-origin.middleware.ts";
 export const authRouter = Router();
-
-authRouter.post("/login", loginUser);
-authRouter.post("/register", registerUser);
-authRouter.post("/register/confirm", confirmRegistration);
-authRouter.post("/register/resend-code", resendConfirmationCode);
-authRouter.post("/forgot-password", forgotPassword);
-authRouter.get("/me", requireAuth, getCurrentUser);
+authRouter.post("/login", requireAuthOrigin, controller.loginUser);
+authRouter.post("/new-password", requireAuthOrigin, controller.newPassword);
+authRouter.post("/refresh", requireAuthOrigin, controller.refresh);
+authRouter.post("/logout", requireAuthOrigin, controller.logout);
+authRouter.post("/forgot-password", controller.forgotPassword);
+authRouter.get("/me", requireAuth, controller.getCurrentUser);

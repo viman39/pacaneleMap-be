@@ -58,64 +58,11 @@ export function getAllCounties() {
   });
 }
 
-export function getSlotsStatusTotalsByCounty(countyId?: number) {
+export function getUatStatsByCounty(countyId?: number) {
   return prisma.uAT.groupBy({
-    by: ["countyId"],
-    where: countyId
-      ? {
-          deleted: false,
-          county: { deleted: false },
-          countyId: countyId,
-        }
-      : {
-          deleted: false,
-          county: { deleted: false },
-        },
-    _sum: {
-      slotsStatus: true,
-    },
-  });
-}
-
-export function getPopulatedUatsByCounty(countyId?: number) {
-  return prisma.uAT.groupBy({
-    by: ["countyId"],
-    where: countyId
-      ? {
-          deleted: false,
-          population: { gte: 15000 },
-          county: { deleted: false },
-          countyId: countyId,
-        }
-      : {
-          deleted: false,
-          population: { gte: 15000 },
-          county: { deleted: false },
-        },
-    _count: {
-      _all: true,
-    },
-  });
-}
-
-export function getUatsStatusCountByCounty(countyId?: number) {
-  return prisma.uAT.groupBy({
-    by: ["countyId"],
-    where: countyId
-      ? {
-          deleted: false,
-          county: { deleted: false },
-          countyId: countyId,
-          slotsStatus: 4,
-        }
-      : {
-          deleted: false,
-          county: { deleted: false },
-          slotsStatus: 4,
-        },
-    _count: {
-      _all: true,
-    },
+    by: ["countyId", "slotsStatus"],
+    where: { deleted: false, county: { deleted: false }, population: { gte: 15000 }, ...(countyId === undefined ? {} : { countyId }) },
+    _count: { _all: true },
   });
 }
 

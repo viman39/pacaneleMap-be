@@ -7,6 +7,7 @@ export async function getAllUats() {
   return await prisma.uAT.findMany({
     where: {
       deleted: false,
+      county: { deleted: false },
     },
   });
 }
@@ -16,6 +17,7 @@ export async function getAllByCountyId(countyId: number) {
     where: {
       countyId: countyId,
       deleted: false,
+      county: { deleted: false },
     },
     select: {
       id: true,
@@ -36,6 +38,7 @@ export async function getUatById(uatId: number) {
     where: {
       id: uatId,
       deleted: false,
+      county: { deleted: false },
     },
   });
 }
@@ -73,6 +76,7 @@ export async function updateUat(uatId: number, updateData: UpdateUatInput) {
       where: {
         id: uatId,
         deleted: false,
+      county: { deleted: false },
       },
       data: {
         ...updateData,

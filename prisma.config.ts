@@ -5,7 +5,7 @@ import { config as loadEnv } from "dotenv";
 import { defineConfig, env } from "prisma/config";
 
 loadEnv({
-  path: fileURLToPath(new URL("./.env.migration", import.meta.url)),
+  path: fileURLToPath(new URL("./.env.dev.migration", import.meta.url)),
 });
 
 const certificatePath = fileURLToPath(
@@ -14,6 +14,11 @@ const certificatePath = fileURLToPath(
 
 function withTls(connectionString: string): string {
   const url = new URL(connectionString);
+
+  if (["localhost", "127.0.0.1"].includes(url.hostname)) {
+    url.searchParams.set("sslmode", "disable");
+    return url.toString();
+  }
 
   url.searchParams.set("sslcert", certificatePath);
   url.searchParams.set("sslmode", "require");

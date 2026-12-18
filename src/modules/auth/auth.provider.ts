@@ -1,177 +1,74 @@
 import { createHmac } from "node:crypto";
+import { AuthFlowType, InitiateAuthCommand, RespondToAuthChallengeCommand, GetTokensFromRefreshTokenCommand, RevokeTokenCommand, type AuthenticationResultType } from "@aws-sdk/client-cognito-identity-provider";
 import { config } from "../../config/env.ts";
-import {
-  AuthFlowType,
-  CodeMismatchException,
-  ConfirmSignUpCommand,
-  ExpiredCodeException,
-  InitiateAuthCommand,
-  InvalidPasswordException,
-  NotAuthorizedException,
-  ResendConfirmationCodeCommand,
-  SignUpCommand,
-  UsernameExistsException,
-  UserNotConfirmedException,
-  UserNotFoundException,
-} from "@aws-sdk/client-cognito-identity-provider";
-import {
-  CodeExpiredError,
-  CodeMismatchError,
-  EmailAlreadyInUseError,
-  InvalidCredentialsError,
-  PasswordPolicyError,
-  UserNotConfirmedError,
-  UserNotFoundError,
-} from "./auth.error.ts";
 import { cognitoClient } from "../../integrations/cognito/cognito.client.ts";
+import { AuthOperationError } from "./auth-operation.error.ts";
+import { InvalidCredentialsError, PasswordPolicyError, UnauthenticatedError, UserNotConfirmedError } from "./auth.error.ts";
 
-function calculateUserHash(email: string): string {
-  return createHmac("sha256", config.cognito.clientSecret)
-    .update(email + config.cognito.client)
-    .digest("base64");
+const userHash = (username: string) => createHmac("sha256", config.cognito.clientSecret).update(username + config.cognito.client).digest("base64");
+
+export function mapAuthError(error: unknown, sessionOperation = false): never {
+  if (error instanceof Error) {
+    if (["TooManyRequestsException", "TooManyFailedAttemptsException", "LimitExceededException"].includes(error.name))
+      throw new AuthOperationError(429, "AUTH_RATE_LIMITED", "Too many attempts. Try again later.");
+    if (["NotAuthorizedException", "UserNotFoundException"].includes(error.name))
+      throw sessionOperation ? new UnauthenticatedError() : new InvalidCredentialsError();
+    if (error.name === "InvalidPasswordException" || error.name === "PasswordHistoryPolicyViolationException") throw new PasswordPolicyError();
+    if (error.name === "UserNotConfirmedException") throw new UserNotConfirmedError();
+    if (error.name === "PasswordResetRequiredException")
+      throw new AuthOperationError(403, "PASSWORD_RESET_REQUIRED", "Contact the administrator to reset your password.");
+    if (error.name === "InvalidParameterException")
+      throw new AuthOperationError(400, "INVALID_AUTH_REQUEST", "The authentication request could not be completed.");
+  }
+  throw error;
 }
 
-export async function registerUser(email: string, password: string) {
-  try {
-    const result = await cognitoClient.send(
-      new SignUpCommand({
-        ClientId: config.cognito.client,
-        Username: email,
-        Password: password,
-        SecretHash: calculateUserHash(email),
-        UserAttributes: [
-          {
-            Name: "email",
-            Value: email,
-          },
-        ],
-      }),
-    );
-
-    return {
-      userId: result.UserSub,
-      confirmed: result.UserConfirmed,
-      nextStep: result.UserConfirmed ? "LOGIN" : "CONFIRM_EMAIL",
-    };
-  } catch (e) {
-    if (e instanceof UsernameExistsException) {
-      throw new EmailAlreadyInUseError();
-    }
-
-    if (e instanceof InvalidPasswordException) {
-      throw new PasswordPolicyError();
-    }
-
-    throw e;
-  }
-}
-
-export async function confirmUser(email: string, code: string) {
-  console.log(email, code);
-  try {
-    await cognitoClient.send(
-      new ConfirmSignUpCommand({
-        ClientId: config.cognito.client,
-        Username: email,
-        ConfirmationCode: code,
-        SecretHash: calculateUserHash(email),
-      }),
-    );
-
-    return {
-      message: "Email confirmed successfully",
-      nextStep: "LOGIN",
-    };
-  } catch (e) {
-    if (e instanceof CodeMismatchException) {
-      throw new CodeMismatchError();
-    }
-
-    if (e instanceof ExpiredCodeException) {
-      throw new CodeExpiredError();
-    }
-
-    if (e instanceof UserNotFoundException) {
-      throw new UserNotFoundError();
-    }
-
-    throw e;
-  }
-}
-
-export async function resendConfirmationCode(email: string) {
-  try {
-    await cognitoClient.send(
-      new ResendConfirmationCodeCommand({
-        ClientId: config.cognito.client,
-        Username: email,
-        SecretHash: calculateUserHash(email),
-      }),
-    );
-
-    return {
-      message: "Confirmation code resent",
-      nextStep: "CONFIRM_EMAIL",
-    };
-  } catch (e) {
-    if (e instanceof UserNotFoundException) {
-      throw new UserNotFoundError();
-    }
-
-    throw e;
-  }
+function tokens(result?: AuthenticationResultType) {
+  if (!result?.AccessToken) throw new AuthOperationError(502, "AUTH_PROVIDER_ERROR", "Authentication service returned an incomplete response.");
+  return { accessToken: result.AccessToken, refreshToken: result.RefreshToken, expiresIn: result.ExpiresIn, tokenType: result.TokenType };
 }
 
 export async function loginUser(email: string, password: string) {
   try {
-    const result = await cognitoClient.send(
-      new InitiateAuthCommand({
-        AuthFlow: AuthFlowType.USER_PASSWORD_AUTH,
-        AuthParameters: {
-          USERNAME: email,
-          PASSWORD: password,
-          SECRET_HASH: calculateUserHash(email),
-        },
-        ClientId: config.cognito.client,
-      }),
-    );
-
-    if (!result.AuthenticationResult?.AccessToken) {
-      throw new Error("Cognito did not return an access token");
+    const result = await cognitoClient.send(new InitiateAuthCommand({
+      AuthFlow: AuthFlowType.USER_PASSWORD_AUTH, ClientId: config.cognito.client,
+      AuthParameters: { USERNAME: email, PASSWORD: password, SECRET_HASH: userHash(email) },
+    }));
+    if (result.ChallengeName === "NEW_PASSWORD_REQUIRED" && result.Session) {
+      const required: string[] = JSON.parse(result.ChallengeParameters?.requiredAttributes ?? "[]");
+      if (required.length) throw new AuthOperationError(403, "PROFILE_INCOMPLETE", "Ask the administrator to complete the required account attributes.");
+      return { nextStep: "NEW_PASSWORD_REQUIRED" as const, session: result.Session, username: result.ChallengeParameters?.USER_ID_FOR_SRP ?? result.ChallengeParameters?.USERNAME ?? email };
     }
-
-    return {
-      accesstoken: result.AuthenticationResult?.AccessToken,
-      refreshToken: result?.AuthenticationResult?.RefreshToken,
-      expiresIn: result?.AuthenticationResult?.ExpiresIn,
-      tokenType: result?.AuthenticationResult?.TokenType,
-    };
-  } catch (e) {
-    if (e instanceof UserNotConfirmedException) {
-      throw new UserNotConfirmedError();
-    }
-
-    if (e instanceof UserNotFoundException) {
-      throw new UserNotFoundError();
-    }
-
-    if (e instanceof NotAuthorizedException) {
-      throw new InvalidCredentialsError();
-    }
-
-    throw e;
-  }
+    if (result.ChallengeName) throw new AuthOperationError(501, "AUTH_CHALLENGE_UNSUPPORTED", "Additional authentication is not supported yet.");
+    return { nextStep: "AUTHENTICATED" as const, ...tokens(result.AuthenticationResult) };
+  } catch (error) { mapAuthError(error); }
 }
 
-export async function resetUserPassword(email: string) {
+export async function newPassword(username: string, password: string, session: string) {
   try {
-    console.log(email);
+    const result = await cognitoClient.send(new RespondToAuthChallengeCommand({
+      ClientId: config.cognito.client, ChallengeName: "NEW_PASSWORD_REQUIRED", Session: session,
+      ChallengeResponses: { USERNAME: username, NEW_PASSWORD: password, SECRET_HASH: userHash(username) },
+    }));
+    if (result.ChallengeName) throw new AuthOperationError(501, "AUTH_CHALLENGE_UNSUPPORTED", "Additional authentication is not supported yet.");
+    return tokens(result.AuthenticationResult);
+  } catch (error) { mapAuthError(error, true); }
+}
 
-    return {
-      message: "An email has been sent",
-      nextStep: "RESET_PASSWORD",
-    };
-  } catch (e) {
-    throw e;
+export async function refresh(token: string) {
+  try {
+    const result = await cognitoClient.send(new GetTokensFromRefreshTokenCommand({
+      ClientId: config.cognito.client, ClientSecret: config.cognito.clientSecret, RefreshToken: token,
+    }));
+    return tokens(result.AuthenticationResult);
+  } catch (error) { mapAuthError(error, true); }
+}
+
+export async function logout(token: string) {
+  try {
+    await cognitoClient.send(new RevokeTokenCommand({ ClientId: config.cognito.client, ClientSecret: config.cognito.clientSecret, Token: token }));
+  } catch (error) {
+    if (error instanceof Error && error.name === "NotAuthorizedException") return;
+    mapAuthError(error, true);
   }
 }

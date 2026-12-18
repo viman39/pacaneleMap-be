@@ -1,3 +1,4 @@
+import { AuthOperationError } from "../modules/auth/auth-operation.error.ts";
 import type { NextFunction, Request, Response } from "express";
 
 import {
@@ -31,6 +32,14 @@ export function errorHandler(
     return;
   }
 
+  if (error instanceof AuthOperationError) {
+    res.status(error.status).json({ error: { code: error.code, message: error.message } });
+    return;
+  }
+  if (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed") {
+    res.status(400).json({ error: { code: "INVALID_JSON", message: "Request body must be valid JSON" } });
+    return;
+  }
   if (error instanceof CountyAlreadyExistsError) {
     res.status(409).json({
       error: {
@@ -163,7 +172,7 @@ export function errorHandler(
     return;
   }
 
-  console.error("Unhandled request error:", error);
+  console.error("Unhandled request error", { status: 500 });
 
   res.status(500).json({
     error: {

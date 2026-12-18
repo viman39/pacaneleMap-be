@@ -32,7 +32,8 @@ export async function createUat(data: CreateUatInput) {
   return repository.insertUat(data);
 }
 
-export function updateUat(uatId: number, updateData: UpdateUatInput) {
+export async function updateUat(uatId: number, updateData: UpdateUatInput) {
+  if (updateData.countyId !== undefined && !await getCounty(updateData.countyId)) throw new CountyNotFoundError();
   return repository.updateUat(uatId, updateData);
 }
 

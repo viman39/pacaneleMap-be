@@ -1,104 +1,56 @@
 import type { Request, Response } from "express";
-import {
-  authRegisterSchema,
-  forgotPasswordSchema,
-  loginSchema,
-  registerConfirmationSchema,
-  resendConfirmationCodeSchema,
-} from "./auth.validation.ts";
+import { loginSchema, newPasswordSchema } from "./auth.validation.ts";
 import { getValidationError } from "../../utils/error.utils.ts";
 import * as service from "./auth.service.ts";
 import { UnauthenticatedError } from "./auth.error.ts";
+import { AuthOperationError } from "./auth-operation.error.ts";
+import { clearSession, readSession, writeSession } from "./auth.cookie.ts";
 
+function completeLogin(res: Response, result: Awaited<ReturnType<typeof service.newPassword>>) {
+  if (!result.refreshToken) throw new AuthOperationError(502, "AUTH_PROVIDER_ERROR", "Authentication service returned an incomplete session.");
+  writeSession(res, result.refreshToken);
+  const { refreshToken: _token, ...response } = result;
+  res.setHeader("Cache-Control", "no-store");
+  res.json(response);
+}
 export async function loginUser(req: Request, res: Response) {
-  const reqBody = loginSchema.safeParse(req?.body);
-
-  if (!reqBody.success) {
-    res.status(400).json({
-      error: getValidationError(reqBody.error),
-    });
-    return;
-  }
-
-  res
-    .status(200)
-    .json(await service.loginUser(reqBody.data.email, reqBody.data.password));
+  const input = loginSchema.safeParse(req.body);
+  if (!input.success) { res.status(400).json({ error: getValidationError(input.error) }); return; }
+  const result = await service.loginUser(input.data.email, input.data.password);
+  res.setHeader("Cache-Control", "no-store");
+  if (result.nextStep === "NEW_PASSWORD_REQUIRED") { res.json(result); return; }
+  completeLogin(res, result);
 }
-
-export async function registerUser(req: Request, res: Response) {
-  const reqBody = authRegisterSchema.safeParse(req?.body);
-
-  if (!reqBody.success) {
-    res.status(400).json({
-      error: getValidationError(reqBody.error),
-    });
-    return;
-  }
-
-  const user = await service.registerUser(
-    reqBody.data.email,
-    reqBody.data.password,
-  );
-
-  res.status(200).json({ user });
+export async function newPassword(req: Request, res: Response) {
+  const input = newPasswordSchema.safeParse(req.body);
+  if (!input.success) { res.status(400).json({ error: getValidationError(input.error) }); return; }
+  completeLogin(res, await service.newPassword(input.data.username, input.data.password, input.data.session));
 }
-
-export async function forgotPassword(req: Request, res: Response) {
-  const reqBody = forgotPasswordSchema.safeParse(req.body);
-
-  if (!reqBody.success) {
-    res.status(400).json({
-      error: getValidationError(reqBody.error),
-    });
-    return;
+export async function refresh(req: Request, res: Response) {
+  const session = readSession(req);
+  if (!session) { clearSession(res); throw new UnauthenticatedError(); }
+  try {
+    const result = await service.refresh(session.token);
+    if (result.refreshToken) writeSession(res, result.refreshToken, session.expiresAt);
+    const { refreshToken: _token, ...response } = result;
+    res.setHeader("Cache-Control", "no-store");
+    res.json(response);
+  } catch (error) {
+    if (error instanceof UnauthenticatedError) clearSession(res);
+    throw error;
   }
-
-  const reset = await service.resetPassword(reqBody.data.email);
-
-  res.status(200).json(reset);
 }
-
-export async function confirmRegistration(req: Request, res: Response) {
-  const reqBody = registerConfirmationSchema.safeParse(req.body);
-
-  if (!reqBody.success) {
-    res.status(400).json({
-      error: getValidationError(reqBody.error),
-    });
-    return;
-  }
-
-  const confirmation = await service.confirmUser(
-    reqBody.data.email,
-    reqBody.data.code,
-  );
-
-  res.status(200).json(confirmation);
+export async function logout(req: Request, res: Response) {
+  const session = readSession(req);
+  clearSession(res);
+  if (session) await service.logout(session.token);
+  res.status(204).end();
 }
-
-export async function resendConfirmationCode(req: Request, res: Response) {
-  const reqBody = resendConfirmationCodeSchema.safeParse(req.body);
-
-  if (!reqBody.success) {
-    res.status(400).json({
-      error: getValidationError(reqBody.error),
-    });
-    return;
-  }
-
-  const confirmation = await service.resendConfirmationCode(reqBody.data.email);
-
-  res.status(200).json(confirmation);
+export function forgotPassword() {
+  throw new AuthOperationError(501, "PASSWORD_RESET_NOT_IMPLEMENTED", "Password reset is not available yet.");
 }
-
 export function getCurrentUser(req: Request, res: Response) {
-  if (!req?.auth) {
-    throw new UnauthenticatedError();
-  }
-
-  res.status(200).json({
-    user: {
-      id: req.auth.userId,
-    },
-  });
+  if (!req.auth) throw new UnauthenticatedError();
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ user: { id: req.auth.userId } });
 }

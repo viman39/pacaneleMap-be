@@ -7,7 +7,7 @@
   "type": "module",
   "main": "server.ts",
   "scripts": {
-    "dev": "node --watch --env-file=.env src/server.ts",
+    "dev": "node --watch --env-file=.env.dev src/server.ts",
     "prod": "node --env-file=.env src/server.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "dbinit": "node scripts/dbinit.ts",

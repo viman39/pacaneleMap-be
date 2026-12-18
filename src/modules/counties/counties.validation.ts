@@ -3,7 +3,7 @@ import * as z from "zod";
 export const createCountySchema = z.object({
   slug: z.string(),
   code: z.string(),
-  name: z.string(),
+  name: z.string().trim().min(1, "Numele este obligatoriu"),
   svgPath: z.string(),
   viewBox: z.string(),
   codeX: z.number().gte(0).lte(900),
