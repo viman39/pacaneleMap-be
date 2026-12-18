@@ -11,14 +11,25 @@ export function createCounty(countyData: CreateCountyInput) {
 }
 
 export async function getAllCounties(): Promise<CountyWithStats[]> {
-  const [counties, groups] = await Promise.all([repository.getAllCounties(), repository.getUatStatsByCounty()]);
+  const [counties, groups] = await Promise.all([
+    repository.getAllCounties(),
+    repository.getUatStatsByCounty(),
+  ]);
   const stats = aggregateStats(groups);
-  return counties.map(county => ({ ...county, ...(stats.get(county.id) ?? emptyStats) }));
+  return counties.map((county) => ({
+    ...county,
+    ...(stats.get(county.id) ?? emptyStats),
+  }));
 }
 
 export async function getCounty(id: number): Promise<CountyWithStats | null> {
-  const [county, groups] = await Promise.all([repository.getCountyById(id), repository.getUatStatsByCounty(id)]);
-  return county ? { ...county, ...(aggregateStats(groups).get(id) ?? emptyStats) } : null;
+  const [county, groups] = await Promise.all([
+    repository.getCountyById(id),
+    repository.getUatStatsByCounty(id),
+  ]);
+  return county
+    ? { ...county, ...(aggregateStats(groups).get(id) ?? emptyStats) }
+    : null;
 }
 
 export function updateCounty(id: number, data: UpdateCountyInput) {

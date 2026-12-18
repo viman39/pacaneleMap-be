@@ -11,7 +11,7 @@ import { mapCounty } from "./counties.utils.ts";
 
 export async function getAllCounties(
   _req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> {
   const counties = await countiesService.getAllCounties();
 
@@ -64,8 +64,8 @@ export async function updateCounty(req: Request, res: Response): Promise<void> {
     .json(
       await countiesService.updateCounty(
         reqParams?.data?.countyId,
-        reqBody.data,
-      ),
+        reqBody.data
+      )
     );
 }
 

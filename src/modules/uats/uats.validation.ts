@@ -6,10 +6,22 @@ export const createUatSchema = z.object({
   siruta: z.number().int().gte(0),
   svgPath: z.string(),
   isResidence: z.boolean().optional(),
-  slotsStatus: z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2), z.literal(4)]).nullable().optional(),
+  slotsStatus: z
+    .union([
+      z.literal(-1),
+      z.literal(0),
+      z.literal(1),
+      z.literal(2),
+      z.literal(4),
+    ])
+    .nullable()
+    .optional(),
   population: z.number().int().gte(0).max(2147483647).nullable().optional(),
   hallMail: z.email("Adresa de email nu este validă").nullable().optional(),
-  petitionLink: z.url({ protocol: /^https?$/ }).nullable().optional(),
+  petitionLink: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
 });
 
 export const getUatsQuerySchema = z.object({

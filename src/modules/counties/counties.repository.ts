@@ -61,7 +61,12 @@ export function getAllCounties() {
 export function getUatStatsByCounty(countyId?: number) {
   return prisma.uAT.groupBy({
     by: ["countyId", "slotsStatus"],
-    where: { deleted: false, county: { deleted: false }, population: { gte: 15000 }, ...(countyId === undefined ? {} : { countyId }) },
+    where: {
+      deleted: false,
+      county: { deleted: false },
+      population: { gte: 15000 },
+      ...(countyId === undefined ? {} : { countyId }),
+    },
     _count: { _all: true },
   });
 }

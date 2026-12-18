@@ -1,19 +1,19 @@
 function requireEnv(
   name: string,
   isNumber?: false,
-  checks?: { (x: any): void }[],
+  checks?: { (x: any): void }[]
 ): string;
 
 function requireEnv(
   name: string,
   isNumber: true,
-  checks?: { (x: any): void }[],
+  checks?: { (x: any): void }[]
 ): number;
 
 function requireEnv(
   name: string,
   isNumber?: boolean,
-  checks?: { (x: any): void }[],
+  checks?: { (x: any): void }[]
 ): string | number {
   const env = isNumber
     ? process.env[name] && Number(process.env[name])

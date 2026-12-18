@@ -14,7 +14,7 @@ app.use(
   cors({
     origin: authConfig.frontendOrigin,
     credentials: true,
-  }),
+  })
 );
 
 app.use(express.json());

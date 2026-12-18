@@ -76,7 +76,7 @@ export async function updateUat(uatId: number, updateData: UpdateUatInput) {
       where: {
         id: uatId,
         deleted: false,
-      county: { deleted: false },
+        county: { deleted: false },
       },
       data: {
         ...updateData,

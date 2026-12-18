@@ -10,7 +10,7 @@ const ssl = isLocal
   : {
       ca: readFileSync(
         new URL("../../certs/rds-global-bundle.pem", import.meta.url),
-        "utf8",
+        "utf8"
       ),
       rejectUnauthorized: true,
     };

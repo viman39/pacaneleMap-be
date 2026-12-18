@@ -7,5 +7,10 @@ authRouter.post("/login", requireAuthOrigin, controller.loginUser);
 authRouter.post("/new-password", requireAuthOrigin, controller.newPassword);
 authRouter.post("/refresh", requireAuthOrigin, controller.refresh);
 authRouter.post("/logout", requireAuthOrigin, controller.logout);
-authRouter.post("/forgot-password", controller.forgotPassword);
+authRouter.post(
+  "/forgot-password",
+  requireAuthOrigin,
+  controller.forgotPassword
+);
+authRouter.post("/reset-password", requireAuthOrigin, controller.resetPassword);
 authRouter.get("/me", requireAuth, controller.getCurrentUser);

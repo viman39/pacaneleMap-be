@@ -25,7 +25,7 @@ export function errorHandler(
   error: unknown,
   _req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ): void {
   if (res.headersSent) {
     next(error);
@@ -33,11 +33,24 @@ export function errorHandler(
   }
 
   if (error instanceof AuthOperationError) {
-    res.status(error.status).json({ error: { code: error.code, message: error.message } });
+    res
+      .status(error.status)
+      .json({ error: { code: error.code, message: error.message } });
     return;
   }
-  if (error instanceof SyntaxError && "type" in error && error.type === "entity.parse.failed") {
-    res.status(400).json({ error: { code: "INVALID_JSON", message: "Request body must be valid JSON" } });
+  if (
+    error instanceof SyntaxError &&
+    "type" in error &&
+    error.type === "entity.parse.failed"
+  ) {
+    res
+      .status(400)
+      .json({
+        error: {
+          code: "INVALID_JSON",
+          message: "Request body must be valid JSON",
+        },
+      });
     return;
   }
   if (error instanceof CountyAlreadyExistsError) {

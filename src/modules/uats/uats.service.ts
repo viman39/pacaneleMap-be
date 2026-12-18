@@ -33,7 +33,11 @@ export async function createUat(data: CreateUatInput) {
 }
 
 export async function updateUat(uatId: number, updateData: UpdateUatInput) {
-  if (updateData.countyId !== undefined && !await getCounty(updateData.countyId)) throw new CountyNotFoundError();
+  if (
+    updateData.countyId !== undefined &&
+    !(await getCounty(updateData.countyId))
+  )
+    throw new CountyNotFoundError();
   return repository.updateUat(uatId, updateData);
 }
 

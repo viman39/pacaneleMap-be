@@ -1,7 +1,10 @@
 import type { CountyWithStats } from "./counties.types.ts";
 
 export const mapCounty = (c: CountyWithStats) => ({
-  countyScore: c.uatsOver15000Count > 0 ? Math.ceil(c.weightedStatusSum / (c.uatsOver15000Count * 4) * 100) : 0,
+  countyScore:
+    c.uatsOver15000Count > 0
+      ? Math.ceil((c.weightedStatusSum / (c.uatsOver15000Count * 4)) * 100)
+      : 0,
   id: c?.id,
   slug: c?.slug,
   code: c?.code,

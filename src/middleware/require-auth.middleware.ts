@@ -13,7 +13,7 @@ import { accessTokenVerifier } from "../integrations/cognito/cognito.verifier.ts
 export async function requireAuth(
   req: Request,
   _res: Response,
-  next: NextFunction,
+  next: NextFunction
 ) {
   const authorization = req.get("Authorization");
   const match = authorization?.match(/^Bearer +(\S+)$/i);

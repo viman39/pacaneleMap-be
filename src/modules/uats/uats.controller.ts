@@ -26,7 +26,7 @@ export async function getAllUats(req: Request, res: Response): Promise<void> {
     .send(
       await (countyId
         ? service.getAllUatsByCountyId(countyId)
-        : service.getAllUats()),
+        : service.getAllUats())
     );
 }
 
